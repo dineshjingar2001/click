@@ -2,6 +2,10 @@
 
 Unreleased
 
+- {meth}`Option.get_error_hint` includes the automatic environment variable name
+  derived from `auto_envvar_prefix` when `show_envvar=True` and no explicit
+  `envvar` is set, matching help output. {issue}`3914`
+
 - The old parser, deprecated in 8.2, is removed. {meth}`Command.parse_args`
   parses arguments directly. {issue}`2205`
 

@@ -1298,6 +1298,52 @@ def test_missing_envvar_sequence(runner, envvar, expected):
     assert f"Error: Missing option {expected}." in result.output
 
 
+def test_error_hint_show_envvar_auto_prefix(runner):
+    @click.command(context_settings={"auto_envvar_prefix": "MYAPP"})
+    @click.option("--port", type=int, required=True, show_envvar=True)
+    def cli(port):
+        click.echo(f"port={port}")
+
+    result = runner.invoke(cli, [])
+    assert result.exit_code == 2
+    assert "Error: Missing option '--port' (env var: 'MYAPP_PORT')." in result.output
+
+    result_bad = runner.invoke(cli, ["--port", "not-an-int"])
+    assert result_bad.exit_code == 2
+    assert (
+        "Error: Invalid value for '--port' (env var: 'MYAPP_PORT'):"
+        in result_bad.output
+    )
+
+    # Explicit envvar takes precedence over auto_envvar_prefix.
+    @click.command(context_settings={"auto_envvar_prefix": "MYAPP"})
+    @click.option("--port", envvar="CUSTOM_PORT", required=True, show_envvar=True)
+    def cli_explicit(port):
+        click.echo(port)
+
+    result_explicit = runner.invoke(cli_explicit, [])
+    assert result_explicit.exit_code == 2
+    assert (
+        "Error: Missing option '--port' (env var: 'CUSTOM_PORT')."
+        in result_explicit.output
+    )
+
+    # allow_from_autoenv=False must not fall back to auto_envvar_prefix.
+    @click.command(context_settings={"auto_envvar_prefix": "MYAPP"})
+    @click.option("--port", required=True, show_envvar=True, allow_from_autoenv=False)
+    def cli_no_auto(port):
+        click.echo(port)
+
+    result_no_auto = runner.invoke(cli_no_auto, [])
+    assert result_no_auto.exit_code == 2
+    assert "Error: Missing option '--port'." in result_no_auto.output
+    assert "MYAPP_PORT" not in result_no_auto.output
+
+    # ctx=None remains safe.
+    opt = click.Option(["--port"], show_envvar=True)
+    assert opt.get_error_hint(None) == "'--port'"
+
+
 def test_case_insensitive_choice(runner):
     @click.command()
     @click.option("--foo", type=click.Choice(["Orange", "Apple"], case_sensitive=False))
